@@ -1,57 +1,80 @@
-// web-app/market.mjs
-
-// Filtra mercados activos y válidos (que hayan recibido datos hace menos de 15s)
-export function activeMarkets(rows, now = Date.now()) {
-    const map = new Map();
-    // Encontrar el timestamp más reciente válido para sincronizar
-    const newest = Math.max(0, ...rows.filter(m => m.asset < 1e12 && Number.isFinite(m.server_time)).map(m => m.server_time));
+// web-app/patrones.js
+// Patrones de velas clásicos. Devuelve {nombre: "UP" | "DOWN"} solo para los presentes en la última vela.
+export function patrones(v) {
+    const [a, b, c] = v.slice(-3), previas = v.slice(-13, -3);
+    const media = previas.reduce((s, x) => s + Math.abs(x.close - x.open), 0) / previas.length;
     
-    for (const m of rows) {
-        // Validaciones básicas: ID válido, precio positivo, vela abierta, dato reciente
-        if (!(m.asset > 0 && m.asset < 1e12 && 
-              Number.isFinite(m.price) && m.price > 0 && 
-              m.open_candle && 
-              Number.isFinite(m.server_time) && 
-              newest - m.server_time < 15000 && 
-              Math.abs(now - newest) < 120000)) continue;
-        
-        // Normalizar nombre (quitar espacios, guiones, mayúsculas)
-        const k = m.name.trim().toUpperCase().replace(/[\s/_-]/g, '');
-        const old = map.get(k);
-        
-        // Guardar solo la versión más reciente de cada activo
-        if (!old || m.server_time > old.server_time) map.set(k, m);
-    }
-    return [...map.values()];
+    const cuerpo = x => Math.abs(x.close - x.open);
+    const rango = x => x.high - x.low;
+    const arriba = x => x.high - Math.max(x.open, x.close);
+    const abajo = x => Math.min(x.open, x.close) - x.low;
+    const verde = x => x.close > x.open;
+    const roja = x => x.close < x.open;
+    const centro = x => (x.open + x.close) / 2;
+    const grande = x => cuerpo(x) > media;
+    
+    // tendencia previa: necesaria para los patrones de giro
+    const bajaba = b.close < v.at(-8).close;
+    const subia = b.close > v.at(-8).close;
+    
+    const r = {};
+    const pon = (n, d) => r[n] = d;
+    
+    if (!media || !rango(c)) return r;
+    
+    // Martillo y Hombre Colgado
+    const martillo = cuerpo(c) > 0 && abajo(c) >= 2 * cuerpo(c) && arriba(c) <= cuerpo(c) * 0.5;
+    const invertido = cuerpo(c) > 0 && arriba(c) >= 2 * cuerpo(c) && abajo(c) <= cuerpo(c) * 0.5;
+    
+    if (martillo && bajaba) pon("Martillo", "UP");
+    if (martillo && subia) pon("Hombre colgado", "DOWN");
+    if (invertido && bajaba) pon("Martillo invertido", "UP");
+    if (invertido && subia) pon("Estrella fugaz", "DOWN");
+    
+    // Envolventes
+    if (roja(b) && verde(c) && c.open <= b.close && c.close > b.open) pon("Envolvente alcista", "UP");
+    if (verde(b) && roja(c) && c.open >= b.close && c.close < b.open) pon("Envolvente bajista", "DOWN");
+    
+    // Harami
+    if (roja(b) && grande(b) && verde(c) && c.open >= b.close && c.close < b.open && cuerpo(c) < cuerpo(b) * 0.5) pon("Harami alcista", "UP");
+    if (verde(b) && grande(b) && roja(c) && c.open <= b.close && c.close > b.open && cuerpo(c) < cuerpo(b) * 0.5) pon("Harami bajista", "DOWN");
+    
+    // Línea Penetrante y Nube Oscura
+    if (roja(b) && grande(b) && verde(c) && c.open <= b.close && c.close > centro(b) && c.close <= b.open) pon("Línea penetrante", "UP");
+    if (verde(b) && grande(b) && roja(c) && c.open >= b.close && c.close < centro(b) && c.close >= b.open) pon("Nube oscura", "DOWN");
+    
+    // Estrellas (Mañana/Tarde)
+    if (roja(a) && grande(a) && cuerpo(b) < cuerpo(a) * 0.35 && verde(c) && c.close > centro(a)) pon("Estrella de la mañana", "UP");
+    if (verde(a) && grande(a) && cuerpo(b) < cuerpo(a) * 0.35 && roja(c) && c.close < centro(a)) pon("Estrella del atardecer", "DOWN");
+    
+    // Tres Soldados / Tres Cuervos
+    const firme = x => cuerpo(x) >= rango(x) * 0.6;
+    if ([a, b, c].every(x => verde(x) && firme(x)) && b.close > a.close && c.close > b.close) pon("Tres soldados blancos", "UP");
+    if ([a, b, c].every(x => roja(x) && firme(x)) && b.close < a.close && c.close < b.close) pon("Tres cuervos negros", "DOWN");
+    
+    // Marubozu
+    if (cuerpo(c) >= rango(c) * 0.9 && grande(c)) pon("Marubozu", verde(c) ? "UP" : "DOWN");
+    
+    // Pinzas (Tweezers)
+    const igual = (x, y) => Math.abs(x - y) <= media * 0.1;
+    if (bajaba && roja(b) && verde(c) && igual(b.low, c.low)) pon("Pinzas de suelo", "UP");
+    if (subia && verde(b) && roja(c) && igual(b.high, c.high)) pon("Pinzas de techo", "DOWN");
+    
+    // Golpe de tres líneas (Three Line Strike)
+    const [x, y, z, w] = v.slice(-4);
+    if ([x, y, z].every(roja) && y.close < x.close && z.close < y.close && verde(w) && w.open <= z.close && w.close > x.open) pon("Tres líneas tras caída", "UP");
+    if ([x, y, z].every(verde) && y.close > x.close && z.close > y.close && roja(w) && w.open >= z.close && w.close < x.open) pon("Tres líneas tras subida", "DOWN");
+    
+    // Mínimos/Máximos iguales
+    if (bajaba && roja(b) && roja(c) && igual(b.close, c.close)) pon("Mínimos iguales", "DOWN");
+    
+    return r;
 }
 
-// Calcula volatilidad comparando las últimas 14 velas con el promedio de las anteriores 60
-export function volatility(v) {
-    // Necesitamos al menos 75 velas cerradas + 1 actual
-    const h = v.slice(-76, -1), o = v.at(-1);
-    if (h.length < 75 || !o) return null;
-    
-    // True Range simplificado
-    const tr = h.slice(1).map((c, i) => Math.max(
-        c.high - c.low, 
-        Math.abs(c.high - h[i].close), 
-        Math.abs(c.low - h[i].close)
-    ) / h[i].close);
-    
-    const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
-    
-    const recent = mean(tr.slice(-14));      // Volatilidad reciente (últimos 14 min)
-    const base = mean(tr.slice(-74, -14));   // Volatilidad base (hora anterior)
-    
-    if (!(base > 0)) return null;
-    
-    const ratio = recent / base;             // Ratio de cambio de volatilidad
-    const shock = (o.high - o.low) / h.at(-1).close / base; // Shock actual
-    
-    let level = 'Normal';
-    if (shock >= 3 || ratio >= 2) level = 'Extrema';
-    else if (shock >= 2 || ratio >= 1.5) level = 'Alta';
-    else if (ratio < 0.7) level = 'Baja';
-    
-    return { ratio, shock, atrp: recent * 100, level };
-}
+export const PATRONES = [
+    "Martillo", "Hombre colgado", "Martillo invertido", "Estrella fugaz",
+    "Envolvente alcista", "Envolvente bajista", "Harami alcista", "Harami bajista",
+    "Línea penetrante", "Nube oscura", "Estrella de la mañana", "Estrella del atardecer",
+    "Tres soldados blancos", "Tres cuervos negros", "Marubozu",
+    "Pinzas de suelo", "Pinzas de techo", "Tres líneas tras caída", "Tres líneas tras subida", "Mínimos iguales"
+];
