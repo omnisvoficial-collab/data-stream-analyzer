@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Candle Oracle Conector",
+  "version": "4.2.0",
+  "description": "Envia los datos de mercado de IQ Option a tu app web. No opera.",
+  "permissions": ["tabs", "storage", "offscreen"],
+  "host_permissions": ["https://iqoption.com/*", "https://*.iqoption.com/*", "https://mqljvgyzpsxcchghlqnk.supabase.co/*"],
+  "content_scripts": [
+    {"matches": ["https://iqoption.com/*", "https://*.iqoption.com/*"], "js": ["interceptor.js"], "run_at": "document_start", "world": "MAIN"},
+    {"matches": ["https://iqoption.com/*", "https://*.iqoption.com/*"], "js": ["content.js"], "run_at": "document_start"}
+  ],
+  "background": {"service_worker": "background.js"},
+  "options_ui": {"page": "options.html", "open_in_tab": true},
+  "action": {"default_title": "Candle Oracle Conector"},
+  "minimum_chrome_version": "116"
+}
