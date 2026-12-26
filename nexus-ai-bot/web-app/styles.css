@@ -1,0 +1,27 @@
+/* web-app/styles.css */
+:root { --bg: #0f1115; --panel: #1a1d24; --gold: #d4af37; --green: #00e676; --red: #ff3d00; --text: #e0e0e0; }
+body { font-family: 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; }
+button { cursor: pointer; border: none; outline: none; transition: 0.2s; }
+.ancho { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; font-weight: bold; font-size: 1rem; }
+.sel { background: var(--gold) !important; color: #000 !important; }
+.u { background: var(--green); color: #000; }
+.d { background: var(--red); color: #fff; }
+.n { background: #444; color: #fff; }
+.c { text-align: center; }
+.fila { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #333; }
+.gran { font-size: 2.5rem; font-weight: 900; margin: 20px 0; text-transform: uppercase; letter-spacing: 2px; }
+.giro { border: 4px solid var(--gold); border-top-color: transparent; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+@keyframes spin { 100% { transform: rotate(360deg); } }
+nav { display: flex; background: var(--panel); padding: 10px; overflow-x: auto; }
+nav button { background: transparent; color: #888; padding: 10px 20px; white-space: nowrap; }
+nav button.sel { color: var(--gold); border-bottom: 2px solid var(--gold); }
+#lista button { background: var(--panel); color: var(--text); width: 100%; text-align: left; margin-bottom: 5px; }
+#lista button.sel { border-left: 4px solid var(--gold); background: #252932; }
+.chips { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.chips button { background: #333; color: #aaa; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; }
+.chips button.sel { background: var(--gold); color: #000; }
+input { width: 100%; padding: 12px; background: #252932; border: 1px solid #444; color: #fff; border-radius: 6px; box-sizing: border-box; }
+.tabla { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { padding: 10px; text-align: left; border-bottom: 1px solid #333; }
+th { color: var(--gold); }
